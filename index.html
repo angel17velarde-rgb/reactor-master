@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-select=none">
+    <title>Reactor Master: Overdrive Mobile</title>
+    <style>
+        :root { 
+            --brightness: 100%; --accent: #00f2ff; --danger: #ff3300; --safe: #00ff66;
+            --bg-url: url('https://img.freepik.com/premium-photo/interior-nuclear-power-plant-reactor-core_933496-17366.jpg');
+        }
+        body, html { 
+            margin: 0; padding: 0; width: 100%; height: 100%; 
+            font-family: 'Courier New', Courier, monospace;
+            background: #000; color: white; overflow-x: hidden;
+            filter: brightness(var(--brightness)); user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* --- SKINS --- */
+        .skin-classic { --accent: #00f2ff; --bg-url: url('https://img.freepik.com/premium-photo/interior-nuclear-power-plant-reactor-core_933496-17366.jpg'); }
+        .skin-cyber { --accent: #bd00ff; --bg-url: url('https://images.unsplash.com/photo-1550751827-4bd374c3f58b?q=80&w=1000'); }
+        .skin-apocalypse { --accent: #ffaa00; --bg-url: url('https://images.unsplash.com/photo-1536152470836-b943b246224c?q=80&w=1000'); }
+
+        .shake { animation: shakeAnim 0.12s infinite; }
+        @keyframes shakeAnim {
+            0% { transform: translate(2px, 1px) rotate(0deg); }
+            50% { transform: translate(-2px, 2px) rotate(-1deg); }
+            100% { transform: translate(1px, -1px) rotate(1deg); }
+        }
+
+        .screen { display: none; width: 100%; min-height: 100vh; flex-direction: column; justify-content: center; align-items: center; position: absolute; z-index: 10; background-size: cover; background-position: center; box-sizing: border-box; padding: 20px; }
+        .active { display: flex; }
+        #game-screen { background: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.85)), var(--bg-url); background-size: cover; background-position: center; justify-content: flex-start; padding-top: 90px; }
+
+        @keyframes quantumFloat {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+            100% { transform: translateY(0px); }
+        }
+        
+        /* Átomos más compactos y adaptables */
+        .atom {
+            width: 60px; height: 60px; border-radius: 50%; display: flex; justify-content: center; align-items: center; 
+            cursor: pointer; font-weight: bold; border: 3px solid #fff; font-size: 1.1rem; text-shadow: 1px 1px 2px black;
+            box-shadow: inset -3px -3px 10px rgba(0,0,0,0.5), 0 4px 8px rgba(0,0,0,0.4);
+            animation: quantumFloat 2.5s ease-in-out infinite; position: relative;
+            touch-action: manipulation;
+        }
+        .atom:active { transform: scale(0.9); }
+        
+        @keyframes volatilePulse {
+            0% { box-shadow: 0 0 10px purple; border-color: purple; }
+            50% { box-shadow: 0 0 25px red; border-color: red; transform: scale(1.05); }
+            100% { box-shadow: 0 0 10px purple; border-color: purple; }
+        }
+        .volatile { animation: volatilePulse 0.5s infinite !important; }
+
+        /* HUD adaptado a móvil */
+        .hud {
+            position: absolute; top: 10px; left: 4%; width: 92%; display: flex; flex-direction: column; gap: 5px;
+            background: rgba(5, 5, 5, 0.95); padding: 10px; border: 2px solid var(--accent); border-radius: 8px; box-sizing: border-box; text-align: center;
+        }
+        .hud-row { display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 0.8rem; }
+        .thermometer-box { width: 100%; height: 15px; background: #111; border: 1px solid #444; border-radius: 10px; overflow: hidden; margin-top: 3px; }
+        #thermo-bar { width: 0%; height: 100%; background: linear-gradient(to right, var(--safe), gold, var(--danger)); transition: width 0.2s; }
+
+        .menu-btn {
+            background: rgba(0, 242, 255, 0.05); border: 2px solid var(--accent); color: var(--accent); 
+            padding: 12px 20px; margin: 6px; cursor: pointer; font-weight: bold; font-size: 0.9rem; text-transform: uppercase;
+            letter-spacing: 1px; border-radius: 6px; width: 85%; max-width: 300px; text-align: center;
+        }
+        .exit-btn { position: absolute; top: 110px; right: 15px; background: rgba(255,0,0,0.2); border: 1px solid #ff4444; color: #ff4444; padding: 5px 10px; cursor: pointer; font-size: 0.7rem; border-radius: 4px; }
+
+        /* Zonas de juego ajustadas */
+        #drop-zone { width: 95%; max-width: 500px; min-height: 90px; border: 2px dashed var(--accent); background: rgba(0, 242, 255, 0.02); border-radius: 12px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 10px; box-sizing: border-box; margin-top: 20px; }
+        .atom-pool { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 20px; background: rgba(0,0,0,0.8); padding: 15px; border-radius: 20px; border: 2px solid #222; width: 90%; }
+
+        .scroll-container { width: 100%; max-height: 60vh; overflow-y: auto; background: rgba(5,5,5,0.95); border: 2px solid var(--accent); padding: 10px; border-radius: 10px; box-sizing: border-box; }
+        .shop-grid, .skins-grid { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+        .shop-card, .skin-card { background: rgba(255,255,255,0.03); border: 1px solid #333; padding: 12px; border-radius: 8px; text-align: center; width: 90%; box-sizing: border-box; }
+        .pedia-item, .achievement-item { display: flex; flex-direction: column; gap: 5px; padding: 12px; border-bottom: 1px solid #151515; align-items: flex-start; width: 100%; box-sizing: border-box; }
+        
+        #achievement-toast { position: absolute; top: -100px; left: 50%; transform: translateX(-50%); background: #111; border: 2px solid gold; box-shadow: 0 0 25px rgba(255,215,0,0.4); padding: 10px 20px; border-radius: 10px; z-index: 10000; transition: top 0.4s; text-align:center; width: 80%; }
+        #achievement-toast.show { top: 20px; }
+
+        /* NPC más pequeño para no estorbar en pantallas chicas */
+        .npc-container { position: relative; margin-top: 20px; width: 100%; display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 10px; z-index: 20; }
+        .npc-character { font-size: 50px; }
+        .npc-bubble { background: white; color: black; padding: 8px 12px; border-radius: 12px; border: 2px solid var(--accent); font-weight: bold; font-size: 0.8rem; text-align: center; max-width: 70%; }
+
+        /* Barra de herramientas móvil abajo */
+        .special-items { width: 95%; display: flex; justify-content: space-around; gap: 5px; margin-top: auto; padding-bottom: 15px; }
+        .item-btn { flex: 1; height: 50px; background: #111; border: 2px solid gold; border-radius: 8px; cursor: pointer; color: gold; font-size: 0.9rem; font-weight: bold; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .active-gadget { border-color: var(--safe) !important; box-shadow: 0 0 10px var(--safe); }
+        .bond-line { color: var(--accent); font-weight: bold; }
+        #hint { color: #555; font-size: 0.8rem; text-align: center; margin: 0; }
+    </style>
+</head>
+<body id="app-body" class="skin-classic">
+
+    <div id="explosion-layer" style="position:absolute; width:100%; height:100%; pointer-events:none; z-index:1000; display:none;"><div style="width:100%; height:100%; background:white; animation:flashAnim 0.3s forwards;"></div></div>
+    
+    <div id="achievement-toast">
+        <span style="color: gold; font-weight: bold; font-size:0.8rem;">🏆 LOGRO CONSEGUIDO</span>
+        <div id="toast-title" style="font-size: 1rem; font-weight: bold;">MEDALLA</div>
+        <div id="toast-desc" style="color: #aaa; font-size: 0.7rem;">Desc</div>
+    </div>
+
+    <!-- PANTALLA CARGA -->
+    <div id="loading-screen" class="screen active" style="background:#000;">
+        <h2 style="font-size:1.2rem; text-align:center;">OVERDRIVE CORE SYSTEMS v5.2</h2>
+        <div style="width:200px; height:6px; border:1px solid #333; background: #111;"><div id="progress" style="width:0%; height:100%; background:var(--accent);"></div></div>
+    </div>
+
+    <!-- LOBBY -->
+    <div id="lobby-screen" class="screen" style="background: linear-gradient(rgba(0,0,0,0.9), rgba(0,0,0,0.9)), var(--bg-url);">
+        <h1 style="color: var(--accent); font-size: 2.2rem; text-shadow: 0 0 15px var(--accent); margin:0; text-align:center;">REACTOR MASTER</h1>
+        <div id="player-title" style="color: gold; font-weight: bold; letter-spacing: 1px; margin-bottom:15px; font-size:0.8rem;">RANGO</div>
+        <div style="margin-bottom:20px; font-size:0.85rem; background:rgba(255,255,255,0.03); padding:10px 15px; border-radius:20px; border:1px solid #222; text-align:center; width:85%;">
+            NIVEL: <span id="lvl-display" style="color:var(--accent)">1</span> | XP: <span id="xp-display" style="color:gold">0</span><br>URANIO: <span id="coins-display" style="color:#00ff66">0 ☢️</span>
+        </div>
+        <div style="margin-bottom: 20px; font-size:0.8rem; color:#aaa;">RÉCORD SPEEDRUN: <span id="record-display" style="color:red">0</span></div>
+        
+        <button class="menu-btn" onclick="initAudioAndStart('campaign')">CAMPAÑA 🧪</button>
+        <button class="menu-btn" onclick="initAudioAndStart('endless')" style="border-color:red; color:red;">SPEEDRUN ⏱️</button>
+        <button class="menu-btn" onclick="openShop()">TIENDA 🛒</button>
+        <button class="menu-btn" onclick="openSkins()">SKINS 🎨</button>
+        <button class="menu-btn" onclick="openAchievements()">LOGROS 🏆</button>
+        <button class="menu-btn" onclick="resetGame()" style="border:none; color:#444; font-size:0.6rem; margin-top:15px;">WIPE DATA</button>
+    </div>
+
+    <!-- TIENDA -->
+    <div id="shop-screen" class="screen" style="background:#050505;">
+        <h3>MERCADO NEGRO</h3>
+        <div class="scroll-container">
+            <div class="shop-grid">
+                <div class="shop-card"><h4>🔍 Lupa de Enlace</h4><button class="menu-btn" onclick="buyItem('lupa', 50)">50 ☢️</button></div>
+                <div class="shop-card"><h4>🪣 Nitrógeno</h4><button class="menu-btn" onclick="buyItem('balde', 75)">75 ☢️</button></div>
+                <div class="shop-card"><h4>🛡️ Escudo Plomo</h4><button class="menu-btn" onclick="buyItem('escudo', 200)">200 ☢️</button></div>
+                <div class="shop-card"><h4>🥶 Criogenia</h4><button class="menu-btn" onclick="buyItem('congelador', 150)">150 ☢️</button></div>
+                <div class="shop-card"><h4>🧲 Imán Atómico</h4><button class="menu-btn" onclick="buyItem('iman', 120)">120 ☢️</button></div>
+            </div>
+        </div>
+        <button class="menu-btn" style="margin-top:15px;" onclick="showScreen('lobby-screen')">VOLVER</button>
+    </div>
+
+    <!-- SKINS -->
+    <div id="skins-screen" class="screen" style="background:#050505;">
+        <h3>MÓDULOS</h3>
+        <div class="scroll-container">
+            <div class="skins-grid">
+                <div class="skin-card"><h4>Reactor Clásico</h4><button class="menu-btn" onclick="equipSkin('classic')">EQUIPAR</button></div>
+                <div class="skin-card"><h4>Cyberpunk</h4><button class="menu-btn" onclick="buySkin('cyber', 300)">300 ☢️</button></div>
+                <div class="skin-card"><h4>Apocalipsis</h4><button class="menu-btn" onclick="buySkin('apocalypse', 500)">500 ☢️</button></div>
+            </div>
+        </div>
+        <button class="menu-btn" style="margin-top:15px;" onclick="showScreen('lobby-screen')">VOLVER</button>
+    </div>
+
+    <!-- LOGROS -->
+    <div id="achievements-screen" class="screen" style="background:#050505;">
+        <h3>MEDALLAS</h3>
+        <div class="scroll-container" id="achievements-list"></div>
+        <button class="menu-btn" style="margin-top:15px;" onclick="showScreen('lobby-screen')">VOLVER</button>
+    </div>
+
+    <!-- JUEGO -->
+    <div id="game-screen" class="screen">
+        <div class="hud">
+            <div class="hud-row">
+                <div>TÉRMICO <span id="congelador-glitch" style="color:cyan; font-weight:bold; display:none;">[FROZEN]</span></div>
+                <div>OBJETIVO: <span id="formula-target" style="color:var(--accent); font-weight:bold;">---</span></div>
+            </div>
+            <div class="thermometer-box"><div id="thermo-bar"></div></div>
+        </div>
+        <button class="exit-btn" onclick="returnToLobby()">✖ SALIR</button>
+        
+        <div id="drop-zone"></div>
+        
+        <button class="menu-btn" id="undo-btn" onclick="undoLastAtom()" style="margin-top: 10px; padding: 8px; font-size: 0.75rem; border-color: gold; color: gold; width:60%;">↩️ DESHACER ÁTOMO</button>
+        
+        <div class="atom-pool" id="atoms-pool"></div>
+        
+        <div class="npc-container">
+            <div class="npc-character" id="npc-body">👷</div>
+            <div class="npc-bubble" id="npc-text">¡Sistemas online!</div>
+        </div>
+        
+        <div class="special-items">
+            <button class="item-btn" onclick="useLupa()">🔍<span id="count-lupa">0</span></button>
+            <button class="item-btn" onclick="useBalde()">🪣<span id="count-balde">0</span></button>
+            <button class="item-btn" id="hud-escudo">🛡️<span id="count-escudo">0</span></button>
+            <button class="item-btn" onclick="useCongelador()">🥶<span id="count-congelador">0</span></button>
+            <button class="item-btn" onclick="useIman()">🧲<span id="count-iman">0</span></button>
+        </div>
+    </div>
+
+    <!-- COFRE -->
+    <div id="chest-overlay" class="screen" style="background:rgba(0,0,0,0.95);">
+        <h3 style="color:gold; text-shadow:0 0 10px gold;">NÚCLEO ESTABILIZADO</h3>
+        <div style="font-size:70px; cursor:pointer;" onclick="openChest()">🎁</div>
+        <p style="font-size:0.8rem; text-align:center;">Toca para extraer Uranio</p>
+    </div>
+
+    <script>
+        let player = JSON.parse(localStorage.getItem('reactor_supreme_v5')) || { 
+            xp: 0, level: 1, coins: 100, recordEndless: 0,
+            items: { lupa: 1, balde: 1, escudo: 0, congelador: 0, iman: 0 }, 
+            unlockedSkins: ['classic'], currentSkin: 'classic', achievements: [] 
+        };
+
+        let gameMode = 'campaign'; 
+        let currentInventory = [];
+        let temperature = 0;
+        let thermoInterval = null;
+        let audioCtx = null;
+        let musicInterval = null;
+        let currentCombo = 0;
+        let endlessScore = 0;
+        let isFrozen = false;
+        let volatileTimer = null;
+
+        const moleculasDB = {
+            "H2O": { nombre: "AGUA", recipe: ["H", "H", "O"], pool: ["H", "H", "O", "C"] },
+            "CO2": { nombre: "DIÓXIDO CARBONO", recipe: ["C", "O", "O"], pool: ["C", "O", "O", "☢️"] },
+            "NaCl": { nombre: "SAL DE MESA", recipe: ["Na", "Cl"], pool: ["Na", "Cl", "H", "☢️"] },
+            "CH4": { nombre: "METANO", recipe: ["C", "H", "H", "H", "H"], pool: ["C", "H", "H", "H", "H", "☢️"] },
+            "NH3": { nombre: "AMONÍACO", recipe: ["N", "H", "H", "H"], pool: ["N", "H", "H", "H", "O", "☢️"] }
+        };
+
+        const achievementsDB = {
+            "rico": { title: "💰 CAPITALISTA", desc: "Acumula más de 400 Uranio." },
+            "speedrunner": { title: "⚡ VELOCIDAD LUZ", desc: "Resuelve 5 moléculas seguidas en Speedrun." },
+            "superviviente": { title: "🛡️ INMORTAL", desc: "El escudo te salvó de explotar." }
+        };
+
+        function saveGame() { localStorage.setItem('reactor_supreme_v5', JSON.stringify(player)); }
+        function resetGame() { if(confirm("¿Eliminar datos?")) { localStorage.removeItem('reactor_supreme_v5'); location.reload(); } }
+        function getColor(s) { const c = { 'H': '#ffffff', 'O': '#ff3333', 'C': '#333333', 'Na': '#e67e22', 'Cl': '#2ecc71', 'N': '#3498db', '☢️': '#00ff66' }; return c[s] || '#aaa'; }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            document.getElementById('app-body').classList.remove('shake');
+            clearInterval(thermoInterval);
+            clearTimeout(volatileTimer);
+            
+            document.getElementById('xp-display').innerText = player.xp;
+            document.getElementById('lvl-display').innerText = player.level;
+            document.getElementById('coins-display').innerText = player.coins;
+            document.getElementById('record-display').innerText = player.recordEndless;
+            
+            let t = "BECARIO";
+            if(player.level > 2) t = "INGENIERO";
+            if(player.level > 4) t = "SUPERVISOR";
+            document.getElementById('player-title').innerText = `RANGO: ${t}`;
+            document.body.className = "skin-" + player.currentSkin;
+        }
+
+        let p = 0, loadT = setInterval(() => { p += 4; document.getElementById('progress').style.width = p + "%"; if(p>=100){ clearInterval(loadT); showScreen('lobby-screen'); } }, 15);
+
+        function buyItem(id, price) {
+            if(player.coins >= price) { player.coins -= price; player.items[id]++; if(player.coins >= 400) unlockAchievement('rico'); saveGame(); showScreen('shop-screen'); alert("¡Comprado!"); } else alert("Falta Uranio.");
+        }
+        function buySkin(id, price) {
+            if(player.unlockedSkins.includes(id)) { player.currentSkin = id; saveGame(); showScreen('skins-screen'); }
+            else if(player.coins >= price) { player.coins -= price; player.unlockedSkins.push(id); player.currentSkin = id; saveGame(); showScreen('skins-screen'); alert("¡Skin lista!"); }
+            else alert("Falta Uranio.");
+        }
+        function equipSkin(id) { player.currentSkin = id; saveGame(); showScreen('skins-screen'); }
+
+        function openShop() { showScreen('shop-screen'); }
+        function openSkins() { showScreen('skins-screen'); }
+        function openAchievements() {
+            showScreen('achievements-screen'); const list = document.getElementById('achievements-list'); list.innerHTML = "";
+            Object.keys(achievementsDB).forEach(k => {
+                let has = player.achievements.includes(k);
+                list.innerHTML += `<div class="achievement-item" style="border-left: 4px solid ${has?'gold':'#333'}; opacity:${has?1:0.4};"><div><strong>${has?'🔓':'🔒'} ${achievementsDB[k].title}</strong><p style='margin:0; font-size:0.75rem; color:#888;'>${achievementsDB[k].desc}</p></div></div>`;
+            });
+        }
+
+        function unlockAchievement(id) {
+            if(player.achievements.includes(id)) return; player.achievements.push(id); saveGame();
+            const toast = document.getElementById('achievement-toast');
+            document.getElementById('toast-title').innerText = achievementsDB[id].title;
+            document.getElementById('toast-desc').innerText = achievementsDB[id].desc;
+            toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 3500);
+        }
+
+        function initAudioAndStart(mode) {
+            gameMode = mode;
+            if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); startGeneratorMusic(); }
+            startLevel();
+        }
+
+        function startGeneratorMusic() {
+            musicInterval = setInterval(() => {
+                if (!audioCtx || !document.getElementById('game-screen').classList.contains('active')) return;
+                clearInterval(musicInterval); startGeneratorMusic();
+                let osc = audioCtx.createOscillator(), gain = audioCtx.createGain(), filter = audioCtx.createBiquadFilter();
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime((temperature > 75 ? 100 : 65) * [1, 1.2, 1.5, 0.9][Math.floor(Math.random()*4)], audioCtx.currentTime);
+                filter.type = 'lowpass'; filter.frequency.setValueAtTime(300 + (temperature * 6), audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.05, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+                osc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.22);
+            }, 320 - (temperature * 2));
+        }
+
+        function playSound(t) {
+            if(!audioCtx) return; let ctx = audioCtx;
+            let osc = ctx.createOscillator(), gain = ctx.createGain();
+            if(t==='pop') { osc.frequency.setValueAtTime(600, ctx.currentTime); osc.frequency.exponentialRampToValueAtTime(150, ctx.currentTime+0.05); gain.gain.setValueAtTime(0.1, ctx.currentTime); osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime+0.05); }
+            if(t==='win') { osc.type='square'; osc.frequency.setValueAtTime(440, ctx.currentTime); osc.frequency.setValueAtTime(554, ctx.currentTime+0.08); osc.frequency.setValueAtTime(659, ctx.currentTime+0.16); gain.gain.setValueAtTime(0.12, ctx.currentTime); osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime+0.3); }
+        }
+
+        function talkNPC(text, emoji = '👷') {
+            document.getElementById('npc-text').innerText = text;
+            document.getElementById('npc-body').innerText = emoji;
+        }
+
+        let currentKeys = [];
+        let targetKey = "";
+
+        function startLevel() {
+            showScreen('game-screen');
+            currentInventory = []; temperature = 0; isFrozen = false;
+            document.getElementById('congelador-glitch').style.display = "none";
+            document.getElementById('drop-zone').innerHTML = "<p id='hint'>TOCA LOS ÁTOMOS ABAJO</p>";
+            updateUI();
+
+            currentKeys = Object.keys(moleculasDB);
+            if (gameMode === 'campaign') {
+                let idx = (player.level - 1) % currentKeys.length;
+                targetKey = currentKeys[idx];
+                talkNPC("Iniciando simulación cuántica.", '👷');
+            } else {
+                targetKey = currentKeys[Math.floor(Math.random() * currentKeys.length)];
+                talkNPC("¡SPEEDRUN! ¡Rápido!", '⚡');
+            }
+
+            document.getElementById('formula-target').innerText = moleculasDB[targetKey].nombre;
+            buildPool();
+            setupLoops();
+        }
+
+        // Sistema "Tap to Select" para jugar en celulares sin arrastrar
+        function selectAtom(sym, elementId) {
+            if(sym === '☢️') {
+                talkNPC("¡REACTOR CONTAMINADO! +Calor", '🤢');
+                temperature = Math.min(100, temperature + 15);
+                playSound('pop');
+                document.getElementById(elementId).remove();
+                return;
+            }
+
+            playSound('pop');
+            let zone = document.getElementById('drop-zone');
+            if(currentInventory.length === 0) zone.innerHTML = "";
+            else { zone.innerHTML += " <span class='bond-line'>-</span> "; }
+
+            let copy = document.createElement('div'); copy.className = "atom";
+            copy.style.backgroundColor = getColor(sym); copy.style.color = sym==='H'?'#000':'#fff';
+            copy.innerText = sym; zone.appendChild(copy);
+            
+            currentInventory.push(sym);
+            checkFormula();
+        }
+
+        function buildPool() {
+            const data = moleculasDB[targetKey];
+            const poolZone = document.getElementById('atoms-pool');
+            poolZone.innerHTML = "";
+            
+            let mixedPool = [...data.pool];
+            mixedPool.sort(() => Math.random() - 0.5).forEach((sym, i) => {
+                let a = document.createElement('div');
+                a.className = "atom"; a.innerText = sym;
+                a.style.backgroundColor = getColor(sym);
+                a.style.color = sym === 'H' ? '#000' : '#fff';
+                a.id = "at-" + i;
+                // Evento click directo para móviles
+                a.onclick = () => selectAtom(sym, a.id);
+                poolZone.appendChild(a);
+            });
+
+            clearTimeout(volatileTimer);
+            volatileTimer = setTimeout(() => {
+                let children = poolZone.children;
+                if(children.length > 0) {
+                    let targetAtom = children[Math.floor(Math.random() * children.length)];
+                    if(targetAtom.innerText !== '☢️') {
+                        targetAtom.classList.add('volatile');
+                        talkNPC("¡VOLÁTIL! ¡TÓCALO PARA SELLARLO!", '⚠️');
+                        
+                        // Guardar el click original
+                        let originalClick = targetAtom.onclick;
+                        targetAtom.onclick = function(e) {
+                            e.stopPropagation(); // Evita que se dispare la selección de átomo
+                            targetAtom.classList.remove('volatile');
+                            player.coins += 15; saveGame();
+                            talkNPC("Isótopo sellado. +15 ☢️", '😎');
+                            targetAtom.onclick = originalClick; // Devuelve el click normal
+                        };
+                        setTimeout(() => {
+                            if(targetAtom.classList.contains('volatile')) {
+                                targetAtom.classList.remove('volatile');
+                                targetAtom.onclick = originalClick;
+                                temperature = Math.min(100, temperature + 25);
+                                document.getElementById('app-body').classList.add('shake');
+                                talkNPC("¡BOM! Detonó la piscina.", '💥');
+                            }
+                        }, 3000);
+                    }
+                }
+            }, 2000);
+        }
+
+        function setupLoops() {
+            clearInterval(thermoInterval);
+            thermoInterval = setInterval(() => {
+                if(isFrozen) return;
+                temperature += (gameMode === 'endless') ? (2 + endlessScore * 0.4) : (1.5 + player.level * 0.4);
+                document.getElementById('thermo-bar').style.width = temperature + "%";
+                
+                if(temperature >= 75) document.getElementById('app-body').classList.add('shake');
+                if(temperature >= 100) triggerExplosion();
+            }, 1000);
+        }
+
+        function undoLastAtom() {
+            if (currentInventory.length === 0) return;
+            currentInventory.pop();
+            playSound('pop');
+            let zone = document.getElementById('drop-zone');
+            if (currentInventory.length === 0) {
+                zone.innerHTML = "<p id='hint'>TOCA LOS ÁTOMOS ABAJO</p>";
+            } else {
+                zone.innerHTML = "";
+                currentInventory.forEach((sym, idx) => {
+                    if (idx > 0) zone.innerHTML += " <span class='bond-line'>-</span> ";
+                    let copy = document.createElement('div'); copy.className = "atom";
+                    copy.style.backgroundColor = getColor(sym); copy.style.color = sym==='H'?'#000':'#fff';
+                    copy.innerText = sym; zone.appendChild(copy);
+                });
+            }
+            talkNPC("Átomo retirado.", '🧹');
+        }
+
+        function checkFormula() {
+            let req = moleculasDB[targetKey].recipe;
+            if(currentInventory.length === req.length) {
+                if(currentInventory.sort().join() === [...req].sort().join()) {
+                    currentCombo++;
+                    if(gameMode === 'endless') {
+                        endlessScore++;
+                        if(endlessScore >= 5) unlockAchievement('speedrunner');
+                        startLevel(); 
+                    } else {
+                        clearInterval(thermoInterval);
+                        playSound('win');
+                        showScreen('chest-overlay');
+                    }
+                } else {
+                    currentCombo = 0;
+                    triggerExplosion();
+                }
+            }
+        }
+
+        function triggerExplosion() {
+            clearInterval(thermoInterval);
+            if(player.items.escudo > 0) {
+                player.items.escudo--;
+                temperature = 30;
+                document.getElementById('app-body').classList.remove('shake');
+                document.getElementById('thermo-bar').style.width = "30%";
+                unlockAchievement('superviviente');
+                saveGame(); updateUI(); setupLoops();
+                talkNPC("¡ESCUDO DE PLOMO SALVÓ EL NÚCLEO!", '🛡️');
+                return;
+            }
+
+            document.getElementById('app-body').classList.add('shake');
+            document.getElementById('explosion-layer').style.display = 'block';
+            if(gameMode === 'endless') {
+                if(endlessScore > player.recordEndless) player.recordEndless = endlessScore;
+                endlessScore = 0;
+            }
+            setTimeout(() => {
+                document.getElementById('explosion-layer').style.display = 'none';
+                document.getElementById('app-body').classList.remove('shake');
+                alert("¡EXPLOSIÓN NÚCLEAR! Reajustando...");
+                if(gameMode === 'endless') showScreen('lobby-screen'); else startLevel();
+            }, 800);
+        }
+
+        function openChest() {
+            let reward = 40 + (currentCombo * 15);
+            player.coins += reward; player.xp += 100; player.level++;
+            saveGame();
+            showScreen('lobby-screen');
+        }
+
+        function returnToLobby() { currentCombo = 0; endlessScore = 0; showScreen('lobby-screen'); }
+        function updateUI() {
+            document.getElementById('count-lupa').innerText = player.items.lupa;
+            document.getElementById('count-balde').innerText = player.items.balde;
+            document.getElementById('count-escudo').innerText = player.items.escudo;
+            document.getElementById('count-congelador').innerText = player.items.congelador;
+            document.getElementById('count-iman').innerText = player.items.iman;
+            document.getElementById('hud-escudo').className = player.items.escudo > 0 ? "item-btn active-gadget" : "item-btn";
+        }
+
+        function useLupa() {
+            if(player.items.lupa > 0) { player.items.lupa--; talkNPC("Fórmula: " + moleculasDB[targetKey].recipe.join("+"), '🤓'); saveGame(); updateUI(); }
+        }
+        function useBalde() {
+            if(player.items.balde > 0) { player.items.balde--; temperature = Math.max(0, temperature - 50); document.getElementById('thermo-bar').style.width = temperature + "%"; if(temperature<75) document.getElementById('app-body').classList.remove('shake'); talkNPC("¡Temperatura reducida!", '🪣'); saveGame(); updateUI(); }
+        }
+        function useCongelador() {
+            if(player.items.congelador > 0 && !isFrozen) {
+                player.items.congelador--; isFrozen = true; saveGame(); updateUI();
+                document.getElementById('congelador-glitch').style.display = "inline";
+                setTimeout(() => { isFrozen = false; document.getElementById('congelador-glitch').style.display = "none"; }, 6000);
+            }
+        }
+        function useIman() {
+            if(player.items.iman > 0) {
+                let req = moleculasDB[targetKey].recipe;
+                let missing = [];
+                let invCopy = [...currentInventory];
+                req.forEach(r => { let i = invCopy.indexOf(r); if(i>-1) invCopy.splice(i,1); else missing.push(r); });
+                
+                if(missing.length > 0) {
+                    player.items.iman--; saveGame(); updateUI();
+                    let atomSymbol = missing[0];
+                    let zone = document.getElementById('drop-zone');
+                    if(currentInventory.length === 0) zone.innerHTML = "";
+                    else zone.innerHTML += " <span class='bond-line'>-</span> ";
+                    let copy = document.createElement('div'); copy.className = "atom";
+                    copy.style.backgroundColor = getColor(atomSymbol); copy.innerText = atomSymbol;
+                    zone.appendChild(copy);
+                    currentInventory.push(atomSymbol);
+                    checkFormula();
+                }
+            }
+        }
+    </script>
+</body>
+</html>
